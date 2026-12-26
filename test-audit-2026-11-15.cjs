@@ -153,11 +153,11 @@ const STOPPED = {on: false, stopped_at: '2026-11-15T14:05:12.123456+00:00', why:
   assert.match(a, /Easee is charging at the peak rate/, 'override not known: still warned');
   assert.doesNotMatch(a, /to Auto|will stop it|pauses the Easee/, '... with no advice that may be wrong');
   assert.ok(!html.includes('Set the charger to Auto to wait for 23:00'), 'the old advice is gone');
-  // POWER16 at the peak rate: kept on for the Puma (its own timer decides), or on Auto (the Pi switches it off)
+  // POWER16 at the peak rate: set to On (26th Dec 2026: the Lexus has no timer of its own), or on Auto (the Pi switches it off)
   const brk = {charge_sessions: {breaker: {active: {charging: true}}}};
   a = alerts(Object.assign({easee: {online: true, total_power_kw: 0}}, brk));
   assert.match(a, /POWER16 is charging at the peak rate/);
-  assert.match(a, /POWER16 is kept on, so the car's own timer decides: check it is set for 23:00\./);
+  assert.match(a, /POWER16 is set to On: set it to Auto to wait for 23:00\./);
   a = alerts(Object.assign({easee: {online: true, total_power_kw: 0}, breaker_override: 'auto'}, brk));
   assert.match(a, /The Pi switches POWER16 off within 2 minutes\./);
   a = alerts(Object.assign(ez(3.1), {easee_override: 'auto', last_state: 'charger_prestart'}, brk));

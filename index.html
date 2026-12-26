@@ -3226,7 +3226,7 @@ function renderDeviceAlerts(state){
           tips.push("The Pi will stop it within a minute. If it carries on, pause the Easee in the Easee app.");
       }
       if (brkDrawing){
-        if (brMode === "on") tips.push("POWER16 is kept on, so the car's own timer decides: check it is set for 23:00.");
+        if (brMode === "on") tips.push("POWER16 is set to On: set it to Auto to wait for 23:00.");
         else if (brMode === "auto" || brMode === "off") tips.push("The Pi switches POWER16 off within 2 minutes.");
       }
       out.push(`<div class="device-alert peak">${which} ${easeePeak && brkDrawing ? "are" : "is"} charging at the peak rate (${price.toFixed(2)}p/kWh).` +
