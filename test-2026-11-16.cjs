@@ -54,7 +54,7 @@ const GUARD_BST = {held_until: '2026-07-01T22:00:00+00:00', at: '2026-07-01T13:0
 const OLD_WORDS = /1\.4 kW|on offer|full from|full charging|capped|3 kW|[Hh>]old(ing)? until|22:5[45]|23:01/;
 
 (async () => {
-  assert.match(html, /const BUILD = "2026-11-16 always-on-v29";/);
+  assert.match(html, /const BUILD = "2026-12-26 free-hours-v30";/);
   assert.match(html, /<p class="lc-starts day-guard" id="easee-day-guard" role="status" hidden><\/p>/);
   for (const old of ['full charging from', 'capped at about 3 kW', '1.4 kW on offer · full', 'Holding until',
                      'chargers hold until', 'starts the BYD at 23:01', 'the Easee comes on at 22:54', '22:55', '23:01',

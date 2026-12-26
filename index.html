@@ -575,7 +575,7 @@
   <div id="power-perks"></div>
   <details class="perks-controls" id="perks-controls">
     <summary>Add EDF free hours</summary>
-    <p class="perks-help">Add the offer sent to your EDF account. The Pi will enable both chargers and the heater during the event, then return to normal. Manual OFF still wins; the heater keeps its 3½-hour safety limit.</p>
+    <p class="perks-help">Add the offer sent to your EDF account: paste the whole text, press Read times, check them, then Save. The Pi will enable both chargers and the heater during the event, then return to normal. Manual OFF still wins; the heater keeps its 3½-hour safety limit.</p>
     <label for="perks-sms">Paste EDF text (optional)</label>
     <textarea id="perks-sms" placeholder="Paste the Power Perks message here"></textarea>
     <button type="button" class="perks-button" id="perks-read-sms">Read times from text</button>
@@ -1042,7 +1042,7 @@
   </div>
 </div>
 <script>
-const BUILD = "2026-11-16 always-on-v29";   // visible in the footer; confirms which build a device loaded
+const BUILD = "2026-12-26 free-hours-v30";   // visible in the footer; confirms which build a device loaded
 const SUPABASE_URL = "https://pczxhzjdzcmojstavzym.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBjenhoempkemNtb2pzdGF2enltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjUxODAzOTksImV4cCI6MjA4MDc1NjM5OX0.OhWE9-HT0fFQUAdVQEkwp1PCLIfSsKOqQrZidK3cVxs";
 
@@ -1208,18 +1208,21 @@ function renderPowerPerks(now = Date.now()){
 }
 function renderPowerPerksInner(now){
   const root = document.getElementById("power-perks");
-  const events = powerPerksEvents();
+  const rank = e => now < Date.parse(e.start) ? 1 : now < Date.parse(e.end) ? 0 : 2;
+  const events = powerPerksEvents().sort((a,b) => rank(a) - rank(b) ||
+    (rank(a) === 2 ? Date.parse(b.end) - Date.parse(a.end) : Date.parse(a.start) - Date.parse(b.start)));
+  const old = e => now - Date.parse(e.end) > 7*86400000;
   // Re-render only when something visible changed, so an open "How the credit works" (with the
   // Cancel button) is not snapped shut every 15-30 s.
   const phase = e => now < Date.parse(e.start) ? "u" : now < Date.parse(e.end) ? "a" : "e";
-  const sig = JSON.stringify([events.map(e => [e.id, e.start, e.end, phase(e), e.devices]),
+  const sig = JSON.stringify([events.map(e => [e.id, e.start, e.end, phase(e), old(e), e.devices]),
     currentPowerPerks?.status, currentPowerPerks?.automation?.enabled, currentPowerPerks?.updated_at]);
   if (sig === perksRenderSig) return;
   perksRenderSig = sig;
   const open = new Set(root.querySelectorAll ? [...root.querySelectorAll("details[open][data-event]")].map(d => d.dataset.event) : []);
   const money = p => "£" + (p / 100).toFixed(2);
   const stamp = iso => new Date(iso).toLocaleString("en-GB", {weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Europe/London",timeZoneName:"short"});
-  root.innerHTML = events.map((e,index) => {
+  const card = e => {
     const upcoming = now < Date.parse(e.start), active = !upcoming && now < Date.parse(e.end);
     const month = /^\d{4}-\d{2}$/.test(e.credit_expected_month || "")
       ? new Date(e.credit_expected_month + "-01T12:00:00Z").toLocaleDateString("en-GB",{month:"long",timeZone:"Europe/London"}) : "the following month";
@@ -1243,7 +1246,7 @@ function renderPowerPerksInner(now){
     const hours = (Date.parse(e.end)-Date.parse(e.start))/3600000;
     return `<section class="perks-card"><div class="perks-label">EDF Power Perks${active ? " · active now" : upcoming ? " · confirmed by SMS" : " · event ended"}</div>` +
       `<h2>${upcoming ? "Free electricity after credit" : active ? "0p/kWh after credit" : "Your expected electricity credit"}</h2>` +
-      `<p class="perks-time">${stamp(e.start)} → ${stamp(e.end)}</p><p>${hours} hours · UK time. Credit expected in ${month}.</p>` +
+      `<p class="perks-time">${stamp(e.start)} → ${stamp(e.end)}</p><p>${hours} hour${hours === 1 ? "" : "s"} · UK time. Credit expected in ${month}.</p>` +
       (upcoming ? `<p>${currentPowerPerks.automation?.enabled ? 'Pi will enable both chargers and the heater during these hours.' : 'Waiting for the Pi to confirm automatic control.'}</p>`
         : `<div class="perks-credit">${hasReadings ? "≈" + money(total) + (pendingNames.length ? " so far" : "") : "Awaiting readings"}</div>` +
           `<p>Expected credit on recorded device use${hasReadings && pendingNames.length ? " · " + pendingNames.join(", ") + " still pending" : ""}</p>`) +
@@ -1254,7 +1257,10 @@ function renderPowerPerksInner(now){
       '<p>EDF calculates the final credit from its smart-meter readings. <a href="https://www.edfenergy.com/power-perks-terms-and-conditions" target="_blank" rel="noopener">EDF terms</a></p>' +
       (Number.isFinite(Date.parse(currentPowerPerks.updated_at)) ? `<p>Calculation updated ${stamp(currentPowerPerks.updated_at)}.</p>` : "") +
       ((upcoming || active) ? `<button class="perks-button" type="button" data-perks-cancel="${escHtml(e.id || "")}">Cancel this event</button>` : '') + '</details></section>';
-  }).join("");
+  };
+  const earlier = events.filter(old);
+  root.innerHTML = events.filter(e => !old(e)).map(card).join("") + (earlier.length
+    ? `<details class="perks-controls" data-event="earlier"${open.has("earlier") ? " open" : ""}><summary>Earlier free hours (${earlier.length})</summary>${earlier.map(card).join("")}</details>` : "");
   if (currentPowerPerks?.status === "unavailable") root.textContent = "Power Perks records are temporarily unavailable.";
   const note = document.getElementById("hist-perks-note");
   note.hidden = !events.length;
@@ -1310,6 +1316,30 @@ function parsePerksSMS(text, now = Date.now()){
   const start=clock(matches[0]),end=clock(matches[1]); perksWindow(date,start,end);
   return {date,start,end};
 }
+// 26 Dec 2026: one text can hold several windows ("tonight, 26 December and tomorrow ... 11pm-6am and 10pm-11pm"). EDF: a
+// Power Perks day runs from 11pm one night to 11pm the next, so each window has only one possible date.
+function parsePerksOffers(text, now = Date.now()){
+  const range=/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\s*(?:-|–|—|to|until)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi;
+  const ranges=text.match(range)||[], times=text.match(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi)||[];
+  const twoDays=/\btonight\b[^.]*\band\s+tomorrow\b/i.test(text);
+  if(ranges.length<2 && !twoDays) return [parsePerksSMS(text,now)];
+  if(!ranges.length || times.length!==2*ranges.length || !twoDays) throw new Error('Please enter each confirmed time window separately below.');
+  const rest=text.replace(range,' ');
+  const windows=ranges.map(r=>{
+    const p=parsePerksSMS(rest+' '+r,now);                       // the date named in the text is the first evening
+    if(p.start<'23:00') p.date=perksNextDate(p.date);
+    return p;
+  }).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+  const first=windows[0].start>='23:00'?windows[0].date:perksNextDate(windows[0].date,-1);
+  const limit=Date.parse(perksUKInstant(perksNextDate(first),'23:00'));
+  let last=0;
+  for(const p of windows){
+    const w=perksWindow(p.date,p.start,p.end);
+    if(Date.parse(w.start)<last || Date.parse(w.end)>limit) throw new Error('Please enter each confirmed time window separately below.');
+    last=Date.parse(w.end);
+  }
+  return windows;
+}
 let pendingPerksSave = null;
 async function savePerksWindow(window, cancel = false){
   if (!(await ensurePin())) return {ok:false,reason:'cancelled'};
@@ -1326,50 +1356,58 @@ function perksSaveError(reason){
 }
 function setupPerksControls(){
   const el=id=>document.getElementById(id), status=el('perks-save-status');
+  let fromText=null;                                  // several windows read from one text: saved together
   el('perks-date').value=perksUKDate();
+  const chosen=()=>(fromText||[{date:el('perks-date').value,start:el('perks-start').value,end:el('perks-end').value}])
+    .map(p=>perksWindow(p.date,p.start,p.end));
   const preview=()=>{
     try {
-      const w=perksWindow(el('perks-date').value,el('perks-start').value,el('perks-end').value);
       const fmt=t=>new Date(t).toLocaleString('en-GB',{timeZone:'Europe/London',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
-      el('perks-preview').textContent=`Check against EDF’s text: ${fmt(w.start)} → ${fmt(w.end)}.`;
+      el('perks-preview').textContent='Check against EDF’s text: '+chosen().map(w=>`${fmt(w.start)} → ${fmt(w.end)}`).join(', and ')+'.';
     } catch(e){el('perks-preview').textContent=e.message;}
   };
-  for(const id of ['perks-date','perks-start','perks-end']) el(id).addEventListener('input',preview);
+  for(const id of ['perks-date','perks-start','perks-end']) el(id).addEventListener('input',()=>{fromText=null;preview();});
   preview();
   el('perks-read-sms').onclick=()=>{
     try {
-      const p=parsePerksSMS(el('perks-sms').value);
+      const found=parsePerksOffers(el('perks-sms').value), p=found[0];
       for(const name of ['date','start','end']) el('perks-'+name).value=p[name];
-      preview(); status.textContent='Times filled in. Check them against EDF’s text, then save.';
-    } catch(e){status.textContent=e.message;}
+      fromText=found.length>1?found:null;
+      preview(); status.textContent=fromText?`${found.length} free periods found. Check them above, then press Save once: it saves them all.`
+        :'Times filled in. Check them against EDF’s text, then save.';
+    } catch(e){fromText=null;status.textContent=e.message;}
   };
-  const submit=async(w,cancel,button)=>{
+  const submit=async(windows,cancel,button)=>{
     button.disabled=true; status.textContent='Saving…';
     try {
-      const since=Date.now(), result=await savePerksWindow(w,cancel);
-      if(!result.ok){status.textContent=perksSaveError(result.reason);return;}
-      pendingPerksSave={...w,cancel,since};
+      const since=Date.now(), saved=[];
+      for(const w of windows){
+        const result=await savePerksWindow(w,cancel);
+        if(!result.ok){status.textContent=(saved.length?`Only ${saved.length} of ${windows.length} free periods saved. `:'')+perksSaveError(result.reason);return;}
+        saved.push(w);
+      }
+      pendingPerksSave={windows:saved,cancel,since};
       status.textContent=cancel?'Cancellation saved. Waiting for the Pi to confirm.':'Saved. Waiting for the Pi to load these free hours.';
-      el('perks-sms').value='';
+      el('perks-sms').value=''; fromText=null;
       await loadLiveState();
     } finally {button.disabled=false;}
   };
   el('perks-form').onsubmit=async(e)=>{
     e.preventDefault();
-    try { await submit(perksWindow(el('perks-date').value,el('perks-start').value,el('perks-end').value),false,el('perks-save')); }
+    try { await submit(chosen(),false,el('perks-save')); }
     catch(err){status.textContent=err.message;}
   };
   el('power-perks').onclick=async(e)=>{
     const button=e.target.closest('button[data-perks-cancel]'); if(!button) return;
     const event=powerPerksEvents().find(ev=>ev.id===button.dataset.perksCancel); if(!event) return;   // by id, never by position
     el('perks-controls').open=true;
-    try { await submit(event,true,button); } catch(err){status.textContent=err.message;}
+    try { await submit([event],true,button); } catch(err){status.textContent=err.message;}
   };
 }
 function confirmPerksSave(){
   if(!pendingPerksSave || !currentPowerPerks?.automation?.sync_ok || Date.parse(currentPowerPerks.automation.last_sync_at)<pendingPerksSave.since) return;
-  const present=powerPerksEvents().some(e=>Date.parse(e.start)===Date.parse(pendingPerksSave.start) && Date.parse(e.end)===Date.parse(pendingPerksSave.end));
-  if(present===!pendingPerksSave.cancel){
+  const there=w=>powerPerksEvents().some(e=>Date.parse(e.start)===Date.parse(w.start) && Date.parse(e.end)===Date.parse(w.end));
+  if(pendingPerksSave.windows.every(w=>there(w)===!pendingPerksSave.cancel)){
     document.getElementById('perks-save-status').textContent=pendingPerksSave.cancel?'Pi confirmed: this event is cancelled.':'Pi confirmed: these free hours are scheduled.';
     pendingPerksSave=null;
   }

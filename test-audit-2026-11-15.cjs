@@ -50,7 +50,7 @@ const OFFER_ON = {on: true, stopped_at: null, why: null, kwh: 0.0};
 const STOPPED = {on: false, stopped_at: '2026-11-15T14:05:12.123456+00:00', why: 'a car started charging at 1.4 kW', kwh: 0.05};
 
 (async () => {
-  assert.match(html, /const BUILD = "2026-11-16 always-on-v29";/);
+  assert.match(html, /const BUILD = "2026-12-26 free-hours-v30";/);
   assert.match(html, /<p class="lc-starts day-offer" id="easee-day-offer" role="status" hidden><\/p>/);
 
   // ---- C10: the day offer's line on the Easee card - since 16 Nov only an older Pi build reporting it on gets one

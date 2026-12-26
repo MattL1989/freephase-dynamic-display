@@ -54,7 +54,7 @@ assert.throws(()=>run('parsePerksSMS("Power Perks free electricity cancelled fro
 assert.throws(()=>run('parsePerksSMS("Power Perks free electricity tomorrow from 1pm-4pm and 6pm-8pm")'),/separately/);
 ctx.event.cancelled=true; run('currentPowerPerks={schema:1,status:"ok",events:[event]}');
 assert.equal(run('powerPerksEvents().length'),0); delete ctx.event.cancelled;
-run('pendingPerksSave={start:event.start,end:event.end,cancel:false,since:0}; currentPowerPerks.automation={sync_ok:true,last_sync_at:"2026-10-24T12:00:00Z"}; confirmPerksSave()');
+run('pendingPerksSave={windows:[event],cancel:false,since:0}; currentPowerPerks.automation={sync_ok:true,last_sync_at:"2026-10-24T12:00:00Z"}; confirmPerksSave()');
 assert.match(el('perks-save-status').textContent,/Pi confirmed/);
 // At the event boundaries, the hero switches net rate without changing the tariff.
 class TestDate extends Date { static now(){return TestDate.timestamp;} }
